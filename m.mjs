@@ -1,6 +1,6 @@
 // Fastest Phone Normalizer: one pass over the input bytes, no strings,
-// no regular expressions. Digits of the current line collect in a reused
-// array; the answer is written straight into a preallocated output buffer.
+// no regular expressions. Digits land speculatively in a preallocated
+// output buffer; a valid line only shifts them left over its prefix.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 
 // Everything runs inside main() so the hot loop works on locals.
@@ -33,23 +33,39 @@ for (let k = 0; k < CODES.length; k += 3) {
 }
 
 const name = readdirSync('/input')[0];
-const b = readFileSync('/input/' + name);
+let b = readFileSync('/input/' + name);
+// Every line ends with LF; pad a missing final LF once so the scan loop
+// needs no end-of-input check per byte.
+if (b.length && b[b.length - 1] !== 10) b = Buffer.concat([b, Buffer.from([10])]);
 const len = b.length;
 let cap = len + (len >> 1) + 1024;
 let out = Buffer.allocUnsafe(cap);
 let o = 0;
-const d = new Uint8Array(128);
 let i = 0;
 
 while (i < len) {
+  if (o + 80 > cap) {
+    const nb = Buffer.allocUnsafe(cap * 2);
+    out.copy(nb); out = nb; cap *= 2;
+  }
+  // Digits land speculatively in the output buffer at p, as raw bytes;
+  // a valid line then only shifts them left over its prefix and trunk.
+  const p = o + 2;
   let n = 0;      // digits collected for this line
   let plus = 0;
   let bad = 0;
   // Scan one line: collect digits, skip noise, validate any extension tail.
   for (;;) {
-    if (i >= len) break;
     const c = b[i++];
-    if (c >= 48 && c <= 57) { d[n++] = c - 48; continue; }
+    if (c >= 48 && c <= 57) {
+      out[p + n++] = c;
+      while (i < len) { // digit run: tight loop, no reclassification
+        const e = b[i];
+        if (e < 48 || e > 57) break;
+        out[p + n++] = e; i++;
+      }
+      continue;
+    }
     if (c === 32) continue;
     if (c === 10) break;
     // Noise: tab, hyphen, dot, slash, round brackets.
@@ -103,44 +119,45 @@ while (i < len) {
     break;
   }
 
-  if (o + 24 > cap) {
-    const nb = Buffer.allocUnsafe(cap * 2);
-    out.copy(nb); out = nb; cap *= 2;
-  }
   let done = 0;
   if (!bad && n) {
-    let s = 0; // index of the calling code within d
+    let s = 0; // index of the calling code within the digits at p
     if (!plus) {
-      if (n > 1 && d[0] === 0 && d[1] === 0) s = 2;
-      else if (n > 2 && d[0] === 0 && d[1] === 1 && d[2] === 1) s = 3;
-      else if (d[0] === 0) bad = 1;
-      else if (n === 10 && d[0] > 1) {
+      if (n > 1 && out[p] === 48 && out[p + 1] === 48) s = 2;
+      else if (n > 2 && out[p] === 48 && out[p + 1] === 49 &&
+               out[p + 2] === 49) s = 3;
+      else if (out[p] === 48) bad = 1;
+      else if (n === 10 && out[p] > 49) {
         // Ten digits, first 2-9, no prefix: North American national number.
-        out[o++] = 43; out[o++] = 49;
-        for (let k = 0; k < 10; k++) out[o++] = d[k] + 48;
-        out[o++] = 10; done = 1;
+        out[o] = 43; out[o + 1] = 49; out[p + 10] = 10;
+        o = p + 11; done = 1;
       }
     }
     if (!bad && !done) {
       if (s >= n) bad = 1;
       else {
-        const idx = d[s] * 100 + (s + 1 < n ? d[s + 1] * 10 : 0) +
-          (s + 2 < n ? d[s + 2] : 0);
+        const idx = (out[p + s] - 48) * 100 +
+          (s + 1 < n ? (out[p + s + 1] - 48) * 10 : 0) +
+          (s + 2 < n ? out[p + s + 2] - 48 : 0);
         const info = T[idx];
         if (!info) bad = 1;
         else {
           const cl = info & 3;
           let a = s + cl;       // index of the national number
           let nl = n - a;       // its length
-          if ((info & 4) && nl > 0 && d[a] === 0) { a++; nl--; }
+          if ((info & 4) && nl > 0 && out[p + a] === 48) { a++; nl--; }
           if (nl < 0 || nl > 11 || !((info >> (3 + nl)) & 1)) bad = 1;
-          else if (d[a] === 0 && !(info & 32768)) bad = 1;
-          else if (cl === 1 && d[a] < 2) bad = 1;
+          else if (out[p + a] === 48 && !(info & 32768)) bad = 1;
+          else if (cl === 1 && out[p + a] < 50) bad = 1;
           else {
-            out[o++] = 43;
-            for (let k = s; k < s + cl; k++) out[o++] = d[k] + 48;
-            for (let k = a; k < n; k++) out[o++] = d[k] + 48;
-            out[o++] = 10; done = 1;
+            // Keep code digits [s, s+cl) and national [a, n): close the
+            // trunk gap, then shift left over the reserved two bytes.
+            out[o] = 43;
+            if (a > s + cl) out.copyWithin(p + s + cl, p + a, p + n);
+            const keep = cl + nl;
+            out.copyWithin(o + 1, p + s, p + s + keep);
+            out[o + 1 + keep] = 10;
+            o += 2 + keep; done = 1;
           }
         }
       }
