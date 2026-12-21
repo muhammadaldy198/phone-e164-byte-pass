@@ -150,12 +150,13 @@ while (i < len) {
           else if (out[p + a] === 48 && !(info & 32768)) bad = 1;
           else if (cl === 1 && out[p + a] < 50) bad = 1;
           else {
-            // Keep code digits [s, s+cl) and national [a, n): close the
-            // trunk gap, then shift left over the reserved two bytes.
+            // Keep code digits [s, s+cl) and national [a, n): copy them
+            // left over the reserved two bytes, closing any trunk gap.
+            // A manual loop beats copyWithin calls at this size.
             out[o] = 43;
-            if (a > s + cl) out.copyWithin(p + s + cl, p + a, p + n);
             const keep = cl + nl;
-            out.copyWithin(o + 1, p + s, p + s + keep);
+            for (let k = 0; k < cl; k++) out[o + 1 + k] = out[p + s + k];
+            for (let k = 0; k < nl; k++) out[o + 1 + cl + k] = out[p + a + k];
             out[o + 1 + keep] = 10;
             o += 2 + keep; done = 1;
           }
