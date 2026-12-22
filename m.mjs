@@ -3,9 +3,6 @@
 // output buffer; a valid line only shifts them left over its prefix.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 
-// Everything runs inside main() so the hot loop works on locals.
-function main() {
-
 // Calling-code table from the brief: [code, trunk 0?, national-length mask].
 // Bit L of the mask is set when a national number of L digits is allowed.
 const CODES = [
@@ -172,6 +169,4 @@ while (i < len) {
   }
 }
 writeFileSync('/output/' + name.slice(0, -2) + 'out', Buffer.from(out.buffer, 0, o));
-}
-main();
 process.exit(0); // answer file is written; skip runtime teardown
