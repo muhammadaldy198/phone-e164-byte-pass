@@ -38,15 +38,17 @@ let b = readFileSync('/input/' + name);
 // needs no end-of-input check per byte.
 if (b.length && b[b.length - 1] !== 10) b = Buffer.concat([b, Buffer.from([10])]);
 const len = b.length;
+// Plain Uint8Array views index faster than Buffer in the hot loop.
+b = new Uint8Array(b.buffer, b.byteOffset, len);
 let cap = len + (len >> 1) + 1024;
-let out = Buffer.allocUnsafe(cap);
+let out = new Uint8Array(cap);
 let o = 0;
 let i = 0;
 
 while (i < len) {
   if (o + 80 > cap) {
-    const nb = Buffer.allocUnsafe(cap * 2);
-    out.copy(nb); out = nb; cap *= 2;
+    const nb = new Uint8Array(cap * 2);
+    nb.set(out); out = nb; cap *= 2;
   }
   // Digits land speculatively in the output buffer at p, as raw bytes;
   // a valid line then only shifts them left over its prefix and trunk.
@@ -169,7 +171,7 @@ while (i < len) {
     out[o++] = 76; out[o++] = 73; out[o++] = 68; out[o++] = 10;
   }
 }
-writeFileSync('/output/' + name.slice(0, -2) + 'out', out.subarray(0, o));
+writeFileSync('/output/' + name.slice(0, -2) + 'out', Buffer.from(out.buffer, 0, o));
 }
 main();
 process.exit(0); // answer file is written; skip runtime teardown
