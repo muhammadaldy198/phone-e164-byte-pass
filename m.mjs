@@ -53,6 +53,7 @@ while (i < len) {
   let n = 0;      // digits collected for this line
   let plus = 0;
   let bad = 0;
+  if (b[i] === 43) { plus = 1; i++; } // common case: leading +
   // Scan one line: collect digits, skip noise, validate any extension tail.
   for (;;) {
     const c = b[i++];
