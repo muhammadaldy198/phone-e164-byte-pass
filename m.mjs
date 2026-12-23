@@ -66,11 +66,9 @@ while (i < len) {
       }
       continue;
     }
-    if (c === 32) continue;
+    if (c === 32 || c === 45 || c === 40 || c === 41) continue;
     if (c === 10) break;
-    // Noise: tab, hyphen, dot, slash, round brackets.
-    if (c === 9 || c === 45 || c === 46 || c === 47 ||
-        c === 40 || c === 41) continue;
+    if (c === 9 || c === 46 || c === 47) continue;
     if (c === 43) { if (plus || n) bad = 1; plus = 1; continue; }
     if (c === 13) { // CR of a CR LF line ending is not part of the line
       if (i < len && b[i] === 10) { i++; break; }
