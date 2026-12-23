@@ -122,7 +122,11 @@ while (i < len) {
   let done = 0;
   if (!bad && n) {
     let s = 0; // index of the calling code within the digits at p
-    if (!plus) {
+    if (!plus && n === 10 && out[p] > 49) {
+      // Ten digits, first 2-9, no prefix: North American national number.
+      out[o] = 43; out[o + 1] = 49; out[p + 10] = 10;
+      o = p + 11; done = 1;
+    } else if (!plus) {
       if (n > 1 && out[p] === 48 && out[p + 1] === 48) s = 2;
       else if (n > 2 && out[p] === 48 && out[p + 1] === 49 &&
                out[p + 2] === 49) s = 3;
