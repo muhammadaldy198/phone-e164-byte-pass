@@ -30,7 +30,7 @@ for (let k = 0; k < CODES.length; k += 3) {
 }
 
 const name = readdirSync('/input')[0];
-let b = readFileSync('/input/' + name);
+let b = readFileSync('/input/' + name, null);
 // Every line ends with LF; pad a missing final LF once so the scan loop
 // needs no end-of-input check per byte.
 if (b.length && b[b.length - 1] !== 10) b = Buffer.concat([b, Buffer.from([10])]);
