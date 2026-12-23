@@ -26,7 +26,7 @@ for (let k = 0; k < CODES.length; k += 3) {
   const info = cl | (CODES[k + 1] << 2) | (CODES[k + 2] << 3) |
     (code === 39 ? 32768 : 0);
   const base = code * span;
-  for (let j = 0; j < span; j++) T[base + j] = info;
+  T.fill(info, base, base + span);
 }
 
 const name = readdirSync('/input')[0];
