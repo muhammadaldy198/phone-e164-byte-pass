@@ -37,7 +37,7 @@ if (b.length && b[b.length - 1] !== 10) b = Buffer.concat([b, Buffer.from([10])]
 const len = b.length;
 // Plain Uint8Array views index faster than Buffer in the hot loop.
 b = new Uint8Array(b.buffer, b.byteOffset, len);
-let cap = len * 4 + 1024;
+let cap = len + 1024;
 let out = new Uint8Array(cap);
 let o = 0;
 let i = 0;
