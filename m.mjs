@@ -157,8 +157,12 @@ while (i < len) {
             // A manual loop beats copyWithin calls at this size.
             out[o] = 43;
             const keep = cl + nl;
-            for (let k = 0; k < cl; k++) out[o + 1 + k] = out[p + s + k];
-            for (let k = 0; k < nl; k++) out[o + 1 + cl + k] = out[p + a + k];
+            if (a === s + cl) {
+              for (let k = 0; k < cl + nl; k++) out[o + 1 + k] = out[p + s + k];
+            } else {
+              for (let k = 0; k < cl; k++) out[o + 1 + k] = out[p + s + k];
+              for (let k = 0; k < nl; k++) out[o + 1 + cl + k] = out[p + a + k];
+            }
             out[o + 1 + keep] = 10;
             o += 2 + keep; done = 1;
           }
