@@ -5,7 +5,7 @@ import { readFileSync, writeSync, openSync, readdirSync } from 'node:fs';
 
 // Calling-code table from the brief: [code, trunk 0?, national-length mask].
 // Bit L of the mask is set when a national number of L digits is allowed.
-const CODES = [
+const CODES = new Int32Array([
   1,0,1024, 20,1,1792, 27,1,512, 30,0,1024, 31,1,512, 32,1,768,
   33,1,512, 34,0,512, 39,0,4032, 40,1,512, 41,1,512, 44,1,1536,
   45,0,256, 46,1,896, 47,0,256, 48,0,512, 49,1,4032, 51,1,768,
@@ -14,11 +14,11 @@ const CODES = [
   90,1,1024, 91,1,1024, 92,1,1536, 94,1,512, 212,1,512, 234,1,1280,
   254,1,512, 351,0,512, 353,1,896, 380,1,512, 420,0,512, 852,0,256,
   886,1,768, 966,1,512, 971,1,768, 972,1,768,
-];
+]);
 // Lookup by the first three digits: short codes fill every completion, so
 // one indexed load gives code length, trunk flag and the length mask.
 // Bit 15 marks Italy (+39), whose national number may begin with 0.
-const T = new Uint16Array(1000);
+const T = new Int32Array(1000);
 for (let k = 0; k < CODES.length; k += 3) {
   const code = CODES[k];
   const cl = code < 10 ? 1 : code < 100 ? 2 : 3;
@@ -53,17 +53,26 @@ while (i < len) {
   let n = 0;      // digits collected for this line
   let plus = 0;
   let bad = 0;
-  if (b[i] === 43) { plus = 1; i++; } // common case: leading +
+  if (b[i] === 43) { // common case: leading +, then digits
+    plus = 1; i++;
+    while (i < len) {
+      const e = b[i];
+      if (e < 48 || e > 57) break;
+      out[p + n++] = e; i++;
+    }
+  }
   // Scan one line: collect digits, skip noise, validate any extension tail.
   for (;;) {
     const c = b[i++];
     if (c >= 48 && c <= 57) {
-      out[p + n++] = c;
-      while (i < len) { // digit run: tight loop, no reclassification
+      let q = p + n;
+      out[q++] = c;
+      while (i < len) {
         const e = b[i];
         if (e < 48 || e > 57) break;
-        out[p + n++] = e; i++;
+        out[q++] = e; i++;
       }
+      n = q - p;
       continue;
     }
     if (c === 32 || c === 45 || c === 40 || c === 41) continue;
@@ -125,11 +134,12 @@ while (i < len) {
       out[o] = 43; out[o + 1] = 49; out[p + 10] = 10;
       o = p + 11; done = 1;
     } else if (!plus) {
-      if (n > 1 && out[p] === 48 && out[p + 1] === 48) s = 2;
+      const d0 = out[p];
+      if (n > 1 && d0 === 48 && out[p + 1] === 48) s = 2;
       else if (n > 2 && out[p] === 48 && out[p + 1] === 49 &&
                out[p + 2] === 49) s = 3;
-      else if (out[p] === 48) bad = 1;
-      else if (n === 10 && out[p] > 49) {
+      else if (d0 === 48) bad = 1;
+      else if (n === 10 && d0 > 49) {
         // Ten digits, first 2-9, no prefix: North American national number.
         out[o] = 43; out[o + 1] = 49; out[p + 10] = 10;
         o = p + 11; done = 1;
