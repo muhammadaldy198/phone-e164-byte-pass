@@ -1,7 +1,7 @@
 // Fastest Phone Normalizer: one pass over the input bytes, no strings,
 // no regular expressions. Digits land speculatively in a preallocated
 // output buffer; a valid line only shifts them left over its prefix.
-import { readFileSync, writeSync, openSync, readdirSync } from 'node:fs';
+const { readFileSync, writeSync, openSync, readdirSync } = process.getBuiltinModule('node:fs');
 
 // Calling-code table from the brief: [code, trunk 0?, national-length mask].
 // Bit L of the mask is set when a national number of L digits is allowed.
