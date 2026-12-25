@@ -40,12 +40,13 @@ b = new Uint8Array(b.buffer, b.byteOffset, len);
 let cap = len + 1024;
 let out = new Uint8Array(cap);
 let o = 0;
+let lim = cap - 80;
 let i = 0;
 
 while (i < len) {
-  if (o + 80 > cap) {
+  if (o > lim) {
     const nb = new Uint8Array(cap * 2);
-    nb.set(out); out = nb; cap *= 2;
+    nb.set(out); out = nb; cap *= 2; lim = cap - 80;
   }
   // Digits land speculatively in the output buffer at p, as raw bytes;
   // a valid line then only shifts them left over its prefix and trunk.
